@@ -201,12 +201,12 @@ const ObserverCore = function (_data) {
     };
 
     this.apply = function () {
+        cycles.removeCycle(self);
+
         let old_data = data_old;
 
         data_old = ObjDiff.prototype.utils.extend(true, {}, data);
         check_changes(old_data, data);
-
-        cycles.removeCycle(self);
 
         return this;
     };
@@ -421,47 +421,43 @@ ObserverCore.prototype.utils = {
 // this time, using cycles:
 // - register only one instance and will always be appended to the end
 // - order does not matter
-// - will run the first item in the array and continue running until time spent in the
-//   process runs out 'maxTime'
-// - when maxTime reached break the cycle and start timeout, running a new cycle sequence again
-let cycles = {
+// - will run the first item in the array and continue running until maxIteractions
+// - when maxIteractions reached break the cycle and start timeout, running a new cycle sequence again
+const cycles = {
     cycles: [],
     timeout: null,
-    maxTime: 700,  // milliseconds
+    maxIteractions: 200,
     startTimeout: function () {
-        if (this.timeout !== null) return;
+        if (cycles.timeout !== null) return;
 
-        this.timeout = setTimeout(this.runCycle.bind(this), 0);
+        cycles.timeout = setTimeout(cycles.runCycle, 0);
     },
     runCycle: function () {
-        let instance;
-        let started_at = new Date().getTime();
-        let current_time = started_at;
-        let time_spent = 0;
-        let max_time = this.maxTime;
+        for (let i = 1; i <= cycles.maxIteractions; i++) {
+            const instance = cycles.cycles.shift();
+            
+            if (!instance) break;
 
-        while ((instance = this.cycles[0]) && time_spent < max_time) {
-            this.cycles.splice(0, 1);
             instance.apply();
-            current_time = new Date().getTime();
-            time_spent = current_time - started_at;
         }
-        this.timeout = null;
+        
+        cycles.timeout = null;
 
         // start next cycle
-        if (this.cycles[0]) {
-            this.startTimeout();
+        if (cycles.cycles.length) {
+            cycles.startTimeout();
         }
     },
     register: function (instance) {
-        this.removeCycle(instance);
-        this.cycles.push(instance);
-        this.startTimeout();
+        if (!cycles.cycles.includes(instance)) {
+            cycles.cycles.push(instance);
+        }
+        cycles.startTimeout();
     },
     removeCycle: function (instance) {
-        let indexOf = this.cycles.indexOf(instance);
+        let indexOf = cycles.cycles.indexOf(instance);
         if (indexOf != -1) {
-            this.cycles.splice(indexOf, 1);
+            cycles.cycles.splice(indexOf, 1);
         }
     }
 };
