@@ -201,7 +201,7 @@ const ObserverCore = function (_data) {
     };
 
     this.apply = function () {
-        cycles.removeCycle(self);
+        cycles.removeCycle(self);  // keep this line at the begining of this method
 
         let old_data = data_old;
 
