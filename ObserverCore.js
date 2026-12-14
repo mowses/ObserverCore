@@ -10,10 +10,12 @@ const ObserverCore = function (_data) {
         destroyed = false;
 
     this.events = new Events([
-        'update data'
+        'update data',
+        'destroy',
     ]);
 
     this.destroy = function () {
+        this.events.trigger('destroy');
         destroyed = true;
         cycles.removeCycle(this);
         this.events.remove();
