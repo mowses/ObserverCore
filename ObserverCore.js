@@ -6,11 +6,32 @@ const ObserverCore = function (_data) {
         watching_callbacks = [];
     
     var data = {},
-        data_old = {};
+        data_old = {},
+        destroyed = false;
 
     this.events = new Events([
         'update data'
     ]);
+
+    this.destroy = function () {
+        destroyed = true;
+        cycles.removeCycle(this);
+        this.events.remove();
+
+        data = undefined;
+        data_old = undefined;
+        watching_callbacks.splice(0, watching_callbacks.length);
+
+        this.events = undefined;
+        this.destroy = undefined;
+        this.setData = undefined;
+        this.extendData = undefined;
+        this.apply = undefined;
+        this.restoreData = undefined;
+        this.watch = undefined;
+        this.getData = undefined;
+
+    };
 
     function check_changes(old_data, new_data) {
         let data_diff = ObjDiff(new_data, old_data),
@@ -33,6 +54,8 @@ const ObserverCore = function (_data) {
             let prevent_callback_execution = [];
 
             watching_callbacks.forEach(function (watching) {
+                if (destroyed) return;
+
                 let diff = (function () {
                         let _diff = undefined,
                             inArray = ObjDiff.prototype.utils.inArray,
@@ -237,7 +260,7 @@ const ObserverCore = function (_data) {
 
     /**
      * watch for changes in your data
-     * @param  {string, array, callback}   prop   params to watch for
+     * @param  {string, array, callback, undefined}   prop   params to watch for
      * @param  {Function} callback callback to run when your param changes
      * @return {Object}            return itself for method chaining
      */
@@ -253,7 +276,9 @@ const ObserverCore = function (_data) {
                 // index[1]: the path to the object property
                 return function () {
                     let result = ObjDiff.prototype.utils.isFunction(p) ? p() : p,
-                        split = result.split(':');
+                        split = ObjDiff.prototype.utils.isString(result)
+                            ? result.split(':')
+                            : [''];
 
                     return (split.length > 1 ? split : [undefined, split[0]]);
                 };
